@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>CompactWSLDisks</RootNamespace>
+    <AssemblyName>CompactWSLDisks.Core</AssemblyName>
+    <Version>1.1.0</Version>
+    <Product>CompactWSLDisks</Product>
+    <Description>Kernbibliothek: WSL-Erkennung, VHDX-Kompaktierung, Ablaufsteuerung.</Description>
+    <Copyright>2026</Copyright>
+    <Deterministic>true</Deterministic>
+    <WarningsAsErrors>nullable</WarningsAsErrors>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CompactWSLDisks" />
+    <InternalsVisibleTo Include="CompactWSLDisks.UI" />
+    <InternalsVisibleTo Include="CompactWSLDisks.Tests" />
+  </ItemGroup>
+
+</Project>
