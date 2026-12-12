@@ -100,6 +100,13 @@ public sealed class DiskRow : ObservableObject
                 Result = c.TrimSucceeded ? "fstrim ok" : "fstrim fehlgeschlagen";
                 ResultKind = c.TrimSucceeded ? "None" : "Warn";
             }
+            else if (c.DockerPruneAttempted && !c.DockerPruneSkipped)
+            {
+                Result = c.DockerPruneSucceeded
+                    ? "Docker aufgeräumt" + (string.IsNullOrEmpty(c.DockerPruneMessage) ? string.Empty : " – " + c.DockerPruneMessage)
+                    : "Docker-Aufräumen fehlgeschlagen";
+                ResultKind = c.DockerPruneSucceeded ? "None" : "Warn";
+            }
         }
 
         if (c.RestartAttempted)

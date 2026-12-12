@@ -26,6 +26,8 @@ public sealed class MainViewModel : ObservableObject
     private string? _logFilePath;
     private string _modeLabel = string.Empty;
     private bool _trim = true;
+    private bool _dockerPrune = true;
+    private bool _dockerPruneAll;
     private bool _restart = true;
     private bool _keepAlive = true;
     private bool _allUsers;
@@ -108,6 +110,10 @@ public sealed class MainViewModel : ObservableObject
     public string LogFileText => LogFilePath == null ? string.Empty : "Protokoll: " + LogFilePath;
 
     public bool Trim { get => _trim; set => Set(ref _trim, value); }
+
+    public bool DockerPrune { get => _dockerPrune; set => Set(ref _dockerPrune, value); }
+
+    public bool DockerPruneAll { get => _dockerPruneAll; set => Set(ref _dockerPruneAll, value); }
 
     public bool Restart { get => _restart; set => Set(ref _restart, value); }
 
@@ -293,6 +299,8 @@ public sealed class MainViewModel : ObservableObject
             Mode = mode,
             Method = MethodIndex == 1 ? CompactMethod.Diskpart : CompactMethod.Api,
             Trim = Trim,
+            DockerPrune = DockerPrune,
+            DockerPruneAllImages = DockerPruneAll,
             Restart = Restart,
             KeepAlive = KeepAlive,
             AllUsers = AllUsers,

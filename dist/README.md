@@ -30,7 +30,7 @@ user. The UAC prompt only appears when compacting, for the elevated helper
   is finished, and WSL is restarted afterwards).
 - Every run writes a log to `%LOCALAPPDATA%\CompactWSLDisks\logs\`;
   “Open log” shows it in Notepad.
-- Options: fstrim, restart, keep-alive, all user profiles, verbose log,
+- Options: Docker cleanup (optionally all unused images), fstrim, restart, keep-alive, all user profiles, verbose log,
   method (API/diskpart), timeout and a distribution filter.
 - Auto-start via argument: `CompactWSLDisks.UI.exe --simulate` or `--dry-run`.
 
@@ -52,20 +52,25 @@ Real run (no mode switch):
    estimates how much space will be freed.
 5. **Confirmation** (skipped with `-y`), then the elevated helper is started via
    UAC unless the program is already running elevated.
-6. **fstrim** – `fstrim -v /` as root in every distribution so that deleted
-   blocks are marked as free (disable with `--no-trim`).
-7. **Stop WSL** – `wsl --shutdown`, then wait until every VHDX can be opened
+6. **Docker cleanup** – in every distribution that has Docker installed and a
+   reachable daemon, as root: `docker image prune -f` (dangling images; with
+   `--docker-prune-all` all unused images via `-a`) and `docker builder prune -a -f`
+   (the entire build cache). Distributions without Docker are skipped; disable
+   with `--no-docker-prune`.
+7. **fstrim** – `fstrim -v /` as root in every distribution so that deleted
+   blocks (including those just freed by Docker) are marked as free (disable with `--no-trim`).
+8. **Stop WSL** – `wsl --shutdown`, then wait until every VHDX can be opened
    exclusively (at most `--timeout` seconds).
-8. **Compact** – by default directly via the Windows Virtual Disk API
+9. **Compact** – by default directly via the Windows Virtual Disk API
    (`virtdisk.dll`: `OpenVirtualDisk` → `AttachVirtualDisk` read-only →
    `CompactVirtualDisk` with progress reporting → `DetachVirtualDisk`), or
    alternatively with `--method diskpart` via a diskpart script
    (`select vdisk` / `attach vdisk readonly` / `compact vdisk` / `detach vdisk`).
-9. **Restart WSL** – all previously running distributions are started again and,
+10. **Restart WSL** – all previously running distributions are started again and,
    by default, kept alive by an invisible background process
    (`wsl -d <name> --exec sleep …`), because WSL otherwise shuts a distribution
    down a few seconds after its last client exits.
-10. **Summary** – size before/after per disk, total, exit code.
+11. **Summary** – size before/after per disk, total, exit code.
 
 ### Modes
 
@@ -85,6 +90,8 @@ briefly started and then stopped again (`wsl --terminate`). That is the only sid
 -x, --exclude NAME    exclude distribution(s)
     --all-users       also search HKEY_USERS\<SID>\...\Lxss of all loaded profiles
     --method api|diskpart   compaction method (default: api)
+    --no-docker-prune no docker image/builder prune in the distributions
+    --docker-prune-all  remove all unused images (docker image prune -a), not only dangling ones
     --no-trim         no fstrim before stopping
     --no-restart      do not restart WSL after compacting
     --no-keep-alive   only start distros, do not leave a keep-alive process
@@ -204,6 +211,13 @@ Simulation and dry run do not require administrator rights.
   (`docker-desktop`, `docker-desktop-data`) on its own after `wsl --shutdown`.
   The program warns if Docker Desktop is running; if compaction fails because of
   locked files, quit Docker Desktop first.
+- **Docker cleanup** runs in every distribution where the `docker` CLI can reach
+  a daemon. With Docker Desktop's WSL integration, that daemon lives in Docker
+  Desktop's own disk, so pruning from an integrated distribution frees space
+  there (Docker Desktop must be running for this). The `docker-desktop*`
+  distributions themselves are not entered. Removed images have to be pulled
+  again when needed, and the next `docker build` starts without cache. The
+  simulation estimate does not include what Docker cleanup will free.
 - The **estimate** is “used in guest × 1.03 + 64 MiB”. Without a successful
   `fstrim` (e.g. a distribution without `fstrim` or without discard support) the
   actual result can be considerably smaller.

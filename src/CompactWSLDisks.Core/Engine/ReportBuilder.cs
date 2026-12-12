@@ -37,6 +37,13 @@ internal static class ReportBuilder
             d["estimatedSizeAfter"] = c.EstimatedSizeAfter;
             d["estimatedReclaimable"] = c.EstimatedReclaimable;
 
+            var docker = JsonWriter.Obj();
+            docker["attempted"] = c.DockerPruneAttempted;
+            docker["success"] = c.DockerPruneSucceeded;
+            docker["skipped"] = c.DockerPruneSkipped;
+            docker["message"] = c.DockerPruneMessage;
+            d["dockerPrune"] = docker;
+
             var trim = JsonWriter.Obj();
             trim["attempted"] = c.TrimAttempted;
             trim["success"] = c.TrimSucceeded;

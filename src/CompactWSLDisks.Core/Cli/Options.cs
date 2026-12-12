@@ -37,6 +37,12 @@ internal sealed class Options
 
     public bool Trim { get; set; } = true;
 
+    /// <summary>Run docker image/builder prune inside each distribution before fstrim.</summary>
+    public bool DockerPrune { get; set; } = true;
+
+    /// <summary>Remove all unused images (docker image prune -a), not only dangling ones.</summary>
+    public bool DockerPruneAllImages { get; set; }
+
     public bool Restart { get; set; } = true;
 
     public bool KeepAlive { get; set; } = true;

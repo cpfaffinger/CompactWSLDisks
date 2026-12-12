@@ -87,6 +87,12 @@ internal static class OptionsParser
                 case "--no-trim":
                     o.Trim = false;
                     break;
+                case "--no-docker-prune":
+                    o.DockerPrune = false;
+                    break;
+                case "--docker-prune-all":
+                    o.DockerPruneAllImages = true;
+                    break;
                 case "--no-restart":
                     o.Restart = false;
                     break;
