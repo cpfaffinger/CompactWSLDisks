@@ -8,7 +8,7 @@
     (e.g. 2.0.0); if it is higher than the latest tag, it is used as-is.
   -->
   <PropertyGroup>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
   </PropertyGroup>
 
 </Project>
