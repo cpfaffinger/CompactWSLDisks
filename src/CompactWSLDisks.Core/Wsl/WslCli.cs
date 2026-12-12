@@ -119,7 +119,8 @@ internal sealed class WslCli
     public ProcessResult DockerPrune(string distro, bool allImages)
     {
         string quoted = PathUtil.QuoteArgument(distro);
-        ProcessResult result = ProcessRunner.Run(ExecutablePath, $"-d {quoted} -u root -- {global::CompactWSLDisks.Wsl.DockerPrune.BuildScript(allImages)}", LongTimeout, _log);
+        string script = global::CompactWSLDisks.Wsl.DockerPrune.BuildScript(allImages);
+        ProcessResult result = ProcessRunner.Run(ExecutablePath, $"-d {quoted} -u root -- {script}", LongTimeout, _log);
         _log.CommandOutput(result.AllOutput);
         return result;
     }
