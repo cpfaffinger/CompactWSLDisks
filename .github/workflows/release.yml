@@ -1,0 +1,99 @@
+name: Build & Release
+
+# Jeder Push auf master erzeugt automatisch eine neue Version (Tag vX.Y.Z) und ein
+# GitHub-Release mit ZIP-Paket. Pull Requests werden nur gebaut und getestet.
+#
+# Versionssprung ueber die Commit-Nachricht steuern:
+#   "#major" / "BREAKING CHANGE"  -> Major,  "#minor" / "feat: ..." -> Minor,
+#   sonst Patch.  "[skip release]" -> kein Release, "[skip ci]" -> gar kein Lauf.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # alle Commits und Tags fuer die Versionsberechnung
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Version berechnen
+        id: ver
+        shell: bash
+        run: |
+          bash .github/scripts/next-version.sh | tee -a "$GITHUB_OUTPUT"
+          existing=$(git tag --points-at HEAD --list 'v[0-9]*.[0-9]*.[0-9]*' | head -n1)
+          echo "existing=$existing" >> "$GITHUB_OUTPUT"
+
+      - name: Build & Test
+        shell: pwsh
+        run: ./build.ps1 -Version '${{ steps.ver.outputs.version }}'
+
+      - name: Paket erstellen
+        id: pkg
+        shell: pwsh
+        run: |
+          $name = "CompactWSLDisks-${{ steps.ver.outputs.tag }}"
+          $zip  = "$name.zip"
+          Compress-Archive -Path dist\* -DestinationPath $zip -Force
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zip" | Out-File -Encoding ascii "$zip.sha256"
+          "zip=$zip" >> $env:GITHUB_OUTPUT
+
+      - name: Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: CompactWSLDisks-${{ steps.ver.outputs.tag }}
+          path: dist/
+
+      - name: Release erstellen
+        if: >-
+          github.event_name != 'pull_request' &&
+          github.ref == 'refs/heads/master' &&
+          steps.ver.outputs.existing == '' &&
+          !contains(github.event.head_commit.message, '[skip release]')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          PREVIOUS: ${{ steps.ver.outputs.previous }}
+          ZIP: ${{ steps.pkg.outputs.zip }}
+        run: |
+          {
+            echo "## Änderungen"
+            echo
+            if [ -n "$PREVIOUS" ]; then
+              git log --no-merges --format='- %s (%h)' "$PREVIOUS..HEAD"
+              echo
+              echo "**Vergleich:** https://github.com/${GITHUB_REPOSITORY}/compare/$PREVIOUS...$TAG"
+            else
+              git log --no-merges --format='- %s (%h)' HEAD
+            fi
+            echo
+            echo "## Download"
+            echo
+            echo "\`$ZIP\` entpacken und \`CompactWSLDisks.UI.exe\` (Oberfläche) oder \`CompactWSLDisks.exe\` (Konsole) starten. Benötigt .NET Framework 4.8 (in Windows 10/11 enthalten)."
+          } > release-notes.md
+
+          gh release create "$TAG" "$ZIP" "$ZIP.sha256" \
+            --target "$GITHUB_SHA" \
+            --title "CompactWSLDisks $TAG" \
+            --notes-file release-notes.md

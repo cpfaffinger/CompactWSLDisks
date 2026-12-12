@@ -3,10 +3,14 @@
     Baut CompactWSLDisks (Release), fuehrt die Tests aus und legt die fertige EXE in dist\ ab.
 .PARAMETER SkipTests
     Tests ueberspringen.
+.PARAMETER Version
+    Versionsnummer (z. B. 1.2.3) fuer alle Assemblies. Ohne Angabe gilt der Wert aus
+    Directory.Build.props.
 #>
 [CmdletBinding()]
 param(
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [string]$Version
 )
 
 $ErrorActionPreference = "Stop"
@@ -14,8 +18,14 @@ $root = $PSScriptRoot
 $sln = Join-Path $root "CompactWSLDisks.sln"
 $dist = Join-Path $root "dist"
 
+$buildArgs = @($sln, "-c", "Release", "-nologo")
+if ($Version) {
+    $buildArgs += "-p:Version=$Version"
+    Write-Host "==> Version $Version" -ForegroundColor Cyan
+}
+
 Write-Host "==> Build (Release)" -ForegroundColor Cyan
-dotnet build $sln -c Release -nologo
+dotnet build @buildArgs
 if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen." }
 
 if (-not $SkipTests) {

@@ -144,6 +144,27 @@ Oder das Skript `build.ps1`, das baut, testet und beide Programme samt
 `CompactWSLDisks.Core.dll` nach `dist\` kopiert. Zum Weitergeben reicht der Inhalt
 von `dist\`; benötigt wird nur das .NET Framework 4.8 (in Windows 10/11 enthalten).
 
+## Releases
+
+Jeder Push auf `master` baut und testet das Projekt per GitHub Actions
+(`.github/workflows/release.yml`), zählt die Version hoch, setzt das Tag `vX.Y.Z`
+und veröffentlicht ein Release mit `CompactWSLDisks-vX.Y.Z.zip` (Inhalt von `dist\`)
+samt SHA‑256‑Prüfsumme. Pull Requests werden nur gebaut und getestet.
+
+Welche Stelle hochgezählt wird, steuert die Commit‑Nachricht:
+
+| Commit‑Nachricht enthält | Ergebnis |
+|---|---|
+| `#major` oder `BREAKING CHANGE` | 1.4.2 → 2.0.0 |
+| `#minor` oder beginnt mit `feat:` | 1.4.2 → 1.5.0 |
+| sonst | 1.4.2 → 1.4.3 |
+| `[skip release]` | gebaut, aber kein Release |
+| `[skip ci]` | kein Lauf |
+
+Die Basisversion steht in `Directory.Build.props`. Ein höherer Wert dort als das
+letzte Tag wird direkt übernommen (bewusster Sprung). Lokal lässt sich eine Version
+mit `./build.ps1 -Version 1.2.3` einbauen.
+
 ## Administratorrechte
 
 WSL ist benutzerbezogen: Die Registrierung der Distributionen liegt in `HKCU`,
