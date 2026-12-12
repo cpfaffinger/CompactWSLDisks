@@ -1,104 +1,105 @@
 # CompactWSLDisks
 
-Windows‑Werkzeug (.NET Framework 4.8), das die virtuellen Festplatten
-(`ext4.vhdx`) **aller WSL2‑Distributionen** des Benutzers kompaktiert und damit
-Speicherplatz an Windows zurückgibt. WSL2‑Disks wachsen dynamisch, schrumpfen aber
-nie von selbst – auch wenn im Linux‑Gast längst wieder Platz frei ist.
+A Windows tool (.NET Framework 4.8) that compacts the virtual disks
+(`ext4.vhdx`) of **all of the user's WSL2 distributions**, giving disk space back
+to Windows. WSL2 disks grow dynamically but never shrink on their own – even when
+plenty of space has long been freed inside the Linux guest.
 
-Es gibt zwei Oberflächen über derselben Kernbibliothek:
+There are two front ends on top of the same core library:
 
-| Programm | Zweck |
+| Program | Purpose |
 |---|---|
-| `CompactWSLDisks.UI.exe` | **WPF‑Oberfläche**: Optionen per Checkbox, Tabelle aller Disks mit Fortschritt je Zeile, farbiges Protokoll, Simulation/Probelauf/Echtlauf per Knopfdruck. |
-| `CompactWSLDisks.exe` | **Konsole**: dieselben Funktionen über Schalter, für Skripte und Aufgabenplanung (`--json`, Exitcodes). |
+| `CompactWSLDisks.UI.exe` | **WPF GUI**: options as checkboxes, a table of all disks with per-row progress, colored log, simulation/dry run/real run at the push of a button. |
+| `CompactWSLDisks.exe` | **Console**: the same features via switches, for scripts and Task Scheduler (`--json`, exit codes). |
 
-## WPF‑Oberfläche
+> Note: the program's user interface, help text and log output are currently in German.
 
-Start per Doppelklick auf `CompactWSLDisks.UI.exe`, ganz normal als angemeldeter
-Benutzer. Die UAC‑Abfrage erscheint erst beim Kompaktieren für den erhöhten
-Helfer (siehe „Administratorrechte“).
+## GUI
 
-- **Simulation** analysiert alle Distributionen und zeigt je Disk: Größe auf dem
-  Datenträger, Belegung im Gast, geschätzt freigebbar, erwartete Größe danach.
-- **Probelauf** spielt zusätzlich alle Schritte des Echtlaufs durch und zeigt die
-  Befehle im Protokoll (violett markiert), ohne sie auszuführen.
-- **Kompaktieren** fragt einmal nach, stoppt WSL, kompaktiert mit Fortschrittsbalken
-  je Disk und startet WSL wieder. Die Ergebnisspalte zeigt den freigegebenen Platz.
-- **Abbrechen** beendet den Lauf zwischen zwei Schritten (ein laufender
-  Kompaktiervorgang wird noch zu Ende geführt, WSL wird danach wieder gestartet).
-- Jeder Lauf schreibt ein Protokoll nach
-  `%LOCALAPPDATA%\CompactWSLDisks\logs\`; „Protokoll öffnen“ zeigt es in Notepad.
-- Optionen: fstrim, Neustart, Keep‑alive, alle Benutzerprofile, ausführliches
-  Protokoll, Methode (API/diskpart), Timeout und ein Distributionsfilter.
-- Autostart per Argument: `CompactWSLDisks.UI.exe --simulate` bzw. `--dry-run`.
+Start by double-clicking `CompactWSLDisks.UI.exe`, as the regular signed-in
+user. The UAC prompt only appears when compacting, for the elevated helper
+(see “Administrator rights”).
 
-## Konsole
+- **Simulation** analyzes all distributions and shows for each disk: size on
+  disk, space used in the guest, estimated reclaimable space, expected size afterwards.
+- **Dry run** additionally walks through every step of the real run and shows the
+  commands in the log (highlighted in purple) without executing them.
+- **Compact** asks for confirmation once, stops WSL, compacts each disk with a
+  progress bar and restarts WSL. The result column shows the space reclaimed.
+- **Cancel** stops the run between two steps (a compaction already in progress
+  is finished, and WSL is restarted afterwards).
+- Every run writes a log to `%LOCALAPPDATA%\CompactWSLDisks\logs\`;
+  “Open log” shows it in Notepad.
+- Options: fstrim, restart, keep-alive, all user profiles, verbose log,
+  method (API/diskpart), timeout and a distribution filter.
+- Auto-start via argument: `CompactWSLDisks.UI.exe --simulate` or `--dry-run`.
 
-## Was das Programm tut
+## Console
 
-Echtlauf (ohne Modus‑Schalter):
+### What the program does
 
-1. **Umgebung prüfen** – wsl.exe, Version, eigenes Konto (das Programm bleibt
-   bewusst im Benutzerkontext, siehe „Administratorrechte“).
-2. **Distributionen ermitteln** – aus der Registrierung
+Real run (no mode switch):
+
+1. **Check the environment** – wsl.exe, version, own account (the program
+   deliberately stays in the user context, see “Administrator rights”).
+2. **Discover distributions** – from the registry key
    `HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss\{GUID}`
-   (`DistributionName`, `BasePath`, `Version`, `VhdFileName`). WSL‑1‑Distros haben
-   keine VHDX und werden übersprungen.
-3. **Zustand sichern** – welche Distributionen laufen gerade (`wsl --list --running`).
-4. **Analysieren** – Dateigröße der VHDX (logisch und auf dem Datenträger),
-   VHDX‑Metadaten über die Virtual Disk API und die Belegung im Gast per
-   `df -k /`. Daraus wird geschätzt, wie viel Platz frei wird.
-5. **Rückfrage** (entfällt mit `-y`), danach Start des erhöhten Helfers per UAC,
-   falls das Programm nicht schon erhöht läuft.
-6. **fstrim** – `fstrim -v /` als root in jeder Distribution, damit gelöschte
-   Blöcke als frei markiert sind (abschaltbar mit `--no-trim`).
-7. **WSL stoppen** – `wsl --shutdown`, danach warten, bis jede VHDX exklusiv
-   geöffnet werden kann (max. `--timeout` Sekunden).
-8. **Kompaktieren** – standardmäßig direkt über die Windows Virtual Disk API
-   (`virtdisk.dll`: `OpenVirtualDisk` → `AttachVirtualDisk` read‑only →
-   `CompactVirtualDisk` mit Fortschrittsanzeige → `DetachVirtualDisk`), alternativ
-   mit `--method diskpart` über ein diskpart‑Skript
+   (`DistributionName`, `BasePath`, `Version`, `VhdFileName`). WSL 1 distros have
+   no VHDX and are skipped.
+3. **Save state** – which distributions are currently running (`wsl --list --running`).
+4. **Analyze** – file size of the VHDX (logical and on disk), VHDX metadata via
+   the Virtual Disk API, and space used in the guest via `df -k /`. From this it
+   estimates how much space will be freed.
+5. **Confirmation** (skipped with `-y`), then the elevated helper is started via
+   UAC unless the program is already running elevated.
+6. **fstrim** – `fstrim -v /` as root in every distribution so that deleted
+   blocks are marked as free (disable with `--no-trim`).
+7. **Stop WSL** – `wsl --shutdown`, then wait until every VHDX can be opened
+   exclusively (at most `--timeout` seconds).
+8. **Compact** – by default directly via the Windows Virtual Disk API
+   (`virtdisk.dll`: `OpenVirtualDisk` → `AttachVirtualDisk` read-only →
+   `CompactVirtualDisk` with progress reporting → `DetachVirtualDisk`), or
+   alternatively with `--method diskpart` via a diskpart script
    (`select vdisk` / `attach vdisk readonly` / `compact vdisk` / `detach vdisk`).
-9. **WSL wieder starten** – alle zuvor laufenden Distributionen werden wieder
-   gestartet und standardmäßig über einen unsichtbaren Hintergrundprozess
-   (`wsl -d <Name> --exec sleep …`) am Leben gehalten, weil WSL eine Distribution
-   sonst wenige Sekunden nach dem letzten Client wieder beendet.
-10. **Zusammenfassung** – Größe vorher/nachher je Disk, Summe, Exitcode.
+9. **Restart WSL** – all previously running distributions are started again and,
+   by default, kept alive by an invisible background process
+   (`wsl -d <name> --exec sleep …`), because WSL otherwise shuts a distribution
+   down a few seconds after its last client exits.
+10. **Summary** – size before/after per disk, total, exit code.
 
-## Modi
+### Modes
 
-| Aufruf | Verhalten |
+| Command | Behavior |
 |---|---|
-| `CompactWSLDisks.exe` | Echtlauf (siehe oben) |
-| `CompactWSLDisks.exe --simulate` / `-s` | **Simulation**: ermittelt Distributionen, VHDX‑Dateien, Belegung im Gast und zeigt die geschätzte Ersparnis. Verändert nichts. |
-| `CompactWSLDisks.exe --dry-run` / `-n` | **Probelauf**: führt die Analyse aus und protokolliert danach jeden Schritt des Echtlaufs mit dem exakten Befehl als `[DRY-RUN] würde ausführen: …`, ohne ihn auszuführen. |
+| `CompactWSLDisks.exe` | Real run (see above) |
+| `CompactWSLDisks.exe --simulate` / `-s` | **Simulation**: discovers distributions, VHDX files and guest usage and shows the estimated savings. Changes nothing. |
+| `CompactWSLDisks.exe --dry-run` / `-n` | **Dry run**: performs the analysis, then logs every step of the real run with the exact command as `[DRY-RUN] würde ausführen: …` without executing it. |
 
-Hinweis zu beiden Lesemodi: Zum Messen der Belegung wird eine gestoppte
-Distribution kurz gestartet und anschließend wieder beendet (`wsl --terminate`).
-Das ist die einzige Nebenwirkung.
+Note on both read-only modes: to measure guest usage, a stopped distribution is
+briefly started and then stopped again (`wsl --terminate`). That is the only side effect.
 
-## Optionen
+### Options
 
 ```
--d, --distro NAME     nur diese Distribution(en); mehrfach oder kommagetrennt
--x, --exclude NAME    Distribution(en) ausschließen
-    --all-users       zusätzlich HKEY_USERS\<SID>\...\Lxss aller geladenen Profile durchsuchen
-    --method api|diskpart   Kompaktierungsmethode (Standard: api)
-    --no-trim         kein fstrim vor dem Stoppen
-    --no-restart      WSL nach dem Kompaktieren nicht wieder starten
-    --no-keep-alive   Distros nur anstarten, keinen Keep-alive-Prozess hinterlassen
--y, --yes             keine Rückfrage
-    --timeout SEK     Wartezeit auf Freigabe der VHDX-Dateien (Standard 120)
-    --log DATEI       Protokoll zusätzlich in Datei (UTF-8)
-    --json            Ergebnisbericht als JSON am Ende der Ausgabe
--v, --verbose         ausführlich, inkl. aller aufgerufenen Befehle und deren Ausgabe
+-d, --distro NAME     only these distribution(s); repeatable or comma-separated
+-x, --exclude NAME    exclude distribution(s)
+    --all-users       also search HKEY_USERS\<SID>\...\Lxss of all loaded profiles
+    --method api|diskpart   compaction method (default: api)
+    --no-trim         no fstrim before stopping
+    --no-restart      do not restart WSL after compacting
+    --no-keep-alive   only start distros, do not leave a keep-alive process
+-y, --yes             no confirmation prompt
+    --timeout SEC     time to wait for the VHDX files to be released (default 120)
+    --log FILE        additionally write the log to a file (UTF-8)
+    --json            print a JSON result report at the end of the output
+-v, --verbose         verbose, including all invoked commands and their output
 -h, --help / --version
 ```
 
-Exitcodes: `0` Erfolg, `1` Fehler, `2` ungültige Argumente, `3` UAC für den
-Helfer abgelehnt, `4` teilweise fehlgeschlagen.
+Exit codes: `0` success, `1` error, `2` invalid arguments, `3` UAC for the
+helper declined, `4` partially failed.
 
-## Beispiele
+### Examples
 
 ```bash
 CompactWSLDisks.exe --simulate
@@ -116,7 +117,7 @@ CompactWSLDisks.exe -y --log C:\Temp\wsl-compact.log
 CompactWSLDisks.exe -d Ubuntu-22.04 --method diskpart
 ```
 
-Beispielausgabe der Simulation:
+Sample simulation output:
 
 ```
 ANALYSE
@@ -127,10 +128,17 @@ ANALYSE
       Freigebbar ca.:  139.66 GiB (84.9 %) → danach ca. 24.91 GiB
 ```
 
-## Bauen
+## Download
 
-Voraussetzung: .NET SDK (getestet mit 9.0) oder Visual Studio 2022 mit
-.NET‑Framework‑4.8‑Targeting‑Pack. Die Projekte sind SDK‑Style mit `net48`.
+Ready-to-use builds are available on the
+[Releases](https://github.com/cpfaffinger/CompactWSLDisks/releases) page: unzip `CompactWSLDisks-vX.Y.Z.zip` and start
+`CompactWSLDisks.UI.exe` or `CompactWSLDisks.exe`. The only requirement is
+.NET Framework 4.8 (included in Windows 10/11).
+
+## Building
+
+Requirements: .NET SDK (tested with 9.0) or Visual Studio 2022 with the
+.NET Framework 4.8 targeting pack. The projects are SDK-style targeting `net48`.
 
 ```bash
 dotnet build CompactWSLDisks.sln -c Release
@@ -140,85 +148,87 @@ dotnet build CompactWSLDisks.sln -c Release
 dotnet test CompactWSLDisks.sln -c Release
 ```
 
-Oder das Skript `build.ps1`, das baut, testet und beide Programme samt
-`CompactWSLDisks.Core.dll` nach `dist\` kopiert. Zum Weitergeben reicht der Inhalt
-von `dist\`; benötigt wird nur das .NET Framework 4.8 (in Windows 10/11 enthalten).
+Or use the `build.ps1` script, which builds, runs the tests and copies both
+programs together with `CompactWSLDisks.Core.dll` to `dist\`. To distribute, the
+contents of `dist\` are all you need. `./build.ps1 -Version 1.2.3` stamps a
+specific version into all assemblies.
 
 ## Releases
 
-Jeder Push auf `master` baut und testet das Projekt per GitHub Actions
-(`.github/workflows/release.yml`), zählt die Version hoch, setzt das Tag `vX.Y.Z`
-und veröffentlicht ein Release mit `CompactWSLDisks-vX.Y.Z.zip` (Inhalt von `dist\`)
-samt SHA‑256‑Prüfsumme. Pull Requests werden nur gebaut und getestet.
+Every push to `master` builds and tests the project with GitHub Actions
+(`.github/workflows/release.yml`), bumps the version, creates the tag `vX.Y.Z`
+and publishes a release containing `CompactWSLDisks-vX.Y.Z.zip` (the contents of
+`dist\`) plus a SHA-256 checksum. Pull requests are only built and tested.
 
-Welche Stelle hochgezählt wird, steuert die Commit‑Nachricht:
+The commit message controls which part of the version is bumped:
 
-| Commit‑Nachricht enthält | Ergebnis |
+| Commit message contains | Result |
 |---|---|
-| `#major` oder `BREAKING CHANGE` | 1.4.2 → 2.0.0 |
-| `#minor` oder beginnt mit `feat:` | 1.4.2 → 1.5.0 |
-| sonst | 1.4.2 → 1.4.3 |
-| `[skip release]` | gebaut, aber kein Release |
-| `[skip ci]` | kein Lauf |
+| `#major` or `BREAKING CHANGE` | 1.4.2 → 2.0.0 |
+| `#minor` or starts with `feat:` | 1.4.2 → 1.5.0 |
+| anything else | 1.4.2 → 1.4.3 |
+| `[skip release]` | built, but no release |
+| `[skip ci]` | no workflow run |
 
-Die Basisversion steht in `Directory.Build.props`. Ein höherer Wert dort als das
-letzte Tag wird direkt übernommen (bewusster Sprung). Lokal lässt sich eine Version
-mit `./build.ps1 -Version 1.2.3` einbauen.
+The base version lives in `Directory.Build.props`. If the value there is higher
+than the latest tag, it is used as-is (for a deliberate jump).
 
-## Administratorrechte
+## Administrator rights
 
-WSL ist benutzerbezogen: Die Registrierung der Distributionen liegt in `HKCU`,
-und `wsl.exe` (Messen, fstrim, `--shutdown`, Starten) wirkt nur auf die
-WSL‑Instanz des aufrufenden Kontos. Ein per UAC erhöhter Prozess läuft aber bei
-getrennten Admin‑Konten (z. B. `ca_user`) unter *diesem* Konto und sieht dort
-keine Distributionen. Deshalb gilt:
+WSL is per user: the distribution registrations live in `HKCU`, and `wsl.exe`
+(measuring, fstrim, `--shutdown`, starting) only affects the WSL instance of the
+calling account. A process elevated via UAC, however, runs under *that* account
+when separate admin accounts are used (e.g. `ca_user`) and sees no distributions
+there. Therefore:
 
-- Das Programm (Konsole wie UI) läuft **im Kontext des angemeldeten Benutzers**
-  und steuert WSL von dort. Es erhöht sich nicht selbst.
-- Nur das Kompaktieren braucht Administratorrechte. Der Echtlauf startet dafür
-  gleich nach der Bestätigung per UAC einen **erhöhten Helfer**
-  (`CompactWSLDisks.exe --compact-helper <Auftragsverzeichnis>`, beim UI die
-  UI‑EXE selbst, ohne Fenster). Der Helfer darf unter einem anderen
-  Administratorkonto laufen; er wartet, bis das Hauptprogramm WSL gestoppt hat,
-  kompaktiert die übergebenen Dateien und meldet Fortschritt und Ergebnis über
-  Dateien in `%ProgramData%\CompactWSLDisks\jobs\` zurück.
-- Wird die UAC‑Abfrage abgelehnt, bricht der Echtlauf ab, bevor WSL gestoppt wird
-  (Exitcode 3).
-- Läuft das Programm bereits erhöht (Admin‑Konsole **desselben** Benutzers),
-  kompaktiert es direkt ohne Helfer. Eine Admin‑Konsole eines anderen Kontos ist
-  ungeeignet, weil dort die eigenen Distributionen nicht sichtbar sind.
+- The program (console and GUI) runs **in the context of the signed-in user**
+  and controls WSL from there. It does not elevate itself.
+- Only compaction requires administrator rights. Right after confirmation, the
+  real run starts an **elevated helper** via UAC
+  (`CompactWSLDisks.exe --compact-helper <job directory>`; for the GUI, the GUI
+  EXE itself, without a window). The helper may run under a different
+  administrator account; it waits until the main program has stopped WSL,
+  compacts the files handed to it and reports progress and results back via
+  files in `%ProgramData%\CompactWSLDisks\jobs\`.
+- If the UAC prompt is declined, the real run aborts before WSL is stopped
+  (exit code 3).
+- If the program is already running elevated (admin console of the **same**
+  user), it compacts directly without a helper. An admin console of a different
+  account is not suitable because your own distributions are not visible there.
 
-Simulation und Probelauf brauchen keine Administratorrechte.
+Simulation and dry run do not require administrator rights.
 
-## Hinweise und Grenzen
+## Notes and limitations
 
-- **Docker Desktop** mit WSL‑Backend startet seine Distributionen
-  (`docker-desktop`, `docker-desktop-data`) nach `wsl --shutdown` unter Umständen
-  von selbst neu. Das Programm warnt, wenn Docker Desktop läuft; scheitert das
-  Kompaktieren an gesperrten Dateien, Docker Desktop vorher beenden.
-- Die **Schätzung** rechnet „belegt im Gast × 1,03 + 64 MiB“. Ohne erfolgreiches
-  `fstrim` (z. B. Distribution ohne `fstrim` oder ohne discard‑Unterstützung) kann
-  das tatsächliche Ergebnis deutlich kleiner ausfallen.
-- Das Anhängen (read‑only, ohne Laufwerksbuchstabe) ist für ext4‑Disks nicht
-  zwingend; schlägt es fehl, wird trotzdem kompaktiert (Warnung im Protokoll).
-- Bei `--all-users` werden fremde Profile nur gelesen; `wsl.exe` kann nur die
-  Distributionen des angemeldeten Benutzers messen, trimmen und starten.
-- WSL‑Distributionen mit aktiviertem Sparse‑VHD (`wsl --manage <Name> --set-sparse true`)
-  geben Platz bereits automatisch frei; das Kompaktieren ist dann meist unnötig,
-  aber harmlos.
+- **Docker Desktop** with the WSL backend may restart its distributions
+  (`docker-desktop`, `docker-desktop-data`) on its own after `wsl --shutdown`.
+  The program warns if Docker Desktop is running; if compaction fails because of
+  locked files, quit Docker Desktop first.
+- The **estimate** is “used in guest × 1.03 + 64 MiB”. Without a successful
+  `fstrim` (e.g. a distribution without `fstrim` or without discard support) the
+  actual result can be considerably smaller.
+- Attaching (read-only, without a drive letter) is not strictly required for ext4
+  disks; if it fails, compaction proceeds anyway (warning in the log).
+- With `--all-users`, other profiles are only read; `wsl.exe` can only measure,
+  trim and start the distributions of the signed-in user.
+- WSL distributions with sparse VHD enabled (`wsl --manage <name> --set-sparse true`)
+  already release space automatically; compacting is then usually unnecessary,
+  but harmless.
 
-## Projektstruktur
+## Project structure
 
 ```
 CompactWSLDisks.sln
-src/CompactWSLDisks.Core/       Kernbibliothek (net48), von Konsole, UI und Tests genutzt
-  Cli/                          Optionen und Parser
-  Core/                         Logger mit Sinks, Prozessaufrufe (UTF-16/UTF-8-Erkennung), UAC, Dateigrößen
-  Wsl/                          Registry-Erkennung, wsl.exe-Wrapper, df-Parser
-  VirtualDisk/                  P/Invoke virtdisk.dll, API- und diskpart-Kompaktierer
-  Engine/                       Ablaufsteuerung (Events, Abbruch, Fortschritt), Schätzung, JSON-Bericht
-src/CompactWSLDisks/            Konsolenanwendung (Program, Hilfetext)
-src/CompactWSLDisks.UI/         WPF-Oberfläche (MVVM: MainViewModel, DiskRow, LogEntry)
-tests/CompactWSLDisks.Tests/    xUnit-Tests inkl. Integrationstest gegen eine Test-VHDX
-build.ps1                       Build + Tests + dist\
+Directory.Build.props           central version number
+src/CompactWSLDisks.Core/       core library (net48), used by console, GUI and tests
+  Cli/                          options and parser
+  Core/                         logger with sinks, process calls (UTF-16/UTF-8 detection), UAC, file sizes
+  Wsl/                          registry discovery, wsl.exe wrapper, df parser
+  VirtualDisk/                  P/Invoke virtdisk.dll, API and diskpart compactors
+  Engine/                       orchestration (events, cancellation, progress), estimation, JSON report
+src/CompactWSLDisks/            console application (Program, help text)
+src/CompactWSLDisks.UI/         WPF GUI (MVVM: MainViewModel, DiskRow, LogEntry)
+tests/CompactWSLDisks.Tests/    xUnit tests incl. an integration test against a test VHDX
+build.ps1                       build + tests + dist\
+.github/workflows/release.yml   CI: build, test, version, release
 ```

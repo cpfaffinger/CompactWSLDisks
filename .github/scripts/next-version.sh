@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Ermittelt die naechste Versionsnummer aus dem letzten Tag (vX.Y.Z) und den
-# Commit-Nachrichten seit diesem Tag:
-#   "#major" oder "BREAKING CHANGE"            -> X+1.0.0
-#   "#minor" oder Betreff "feat: ..."          -> X.Y+1.0
-#   alles andere                               -> X.Y.Z+1
-# Ohne Tag gilt die Version aus Directory.Build.props. Ist dort eine hoehere
-# Version eingetragen als berechnet, wird diese verwendet (manueller Sprung).
+# Computes the next version number from the latest tag (vX.Y.Z) and the
+# commit messages since that tag:
+#   "#major" or "BREAKING CHANGE"              -> X+1.0.0
+#   "#minor" or subject "feat: ..."            -> X.Y+1.0
+#   anything else                              -> X.Y.Z+1
+# Without a tag, the version from Directory.Build.props is used. If a higher
+# version is set there than computed, that one wins (manual jump).
 #
-# Ausgabe (stdout): version=X.Y.Z, tag=vX.Y.Z, previous=<letztes Tag oder leer>
+# Output (stdout): version=X.Y.Z, tag=vX.Y.Z, previous=<latest tag or empty>
 set -euo pipefail
 
 props="${1:-Directory.Build.props}"
 base=$(sed -n 's:.*<Version>\([0-9][0-9.]*\)</Version>.*:\1:p' "$props" | head -n1)
 if [[ ! "$base" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "Keine gueltige <Version> in $props gefunden ('$base')." >&2
+  echo "No valid <Version> found in $props ('$base')." >&2
   exit 1
 fi
 
@@ -33,7 +33,7 @@ else
   fi
   version="$major.$minor.$patch"
 
-  # Manuell hoeher gesetzte Basisversion gewinnt.
+  # A manually raised base version wins.
   highest=$(printf '%s\n%s\n' "$version" "$base" | sort -V | tail -n1)
   version="$highest"
 fi

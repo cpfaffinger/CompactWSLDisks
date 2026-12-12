@@ -11,7 +11,7 @@
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
     <Product>CompactWSLDisks</Product>
-    <Description>Kompaktiert die VHDX-Dateien aller WSL2-Distributionen (Simulation, Dry-Run, Echtlauf) – Konsolenversion.</Description>
+    <Description>Compacts the VHDX files of all WSL2 distributions (simulation, dry run, real run) – console version.</Description>
     <Copyright>2026</Copyright>
     <Deterministic>true</Deterministic>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>

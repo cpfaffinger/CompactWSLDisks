@@ -1,11 +1,11 @@
 <Project>
 
   <!--
-    Zentrale Versionsnummer fuer alle Projekte.
-    Die Release-Pipeline (.github/workflows/release.yml) zaehlt die Version bei jedem
-    Push auf master automatisch hoch und uebergibt sie per -p:Version=...
-    Diesen Wert nur anheben, um bewusst auf eine neue Major/Minor-Version zu springen
-    (z. B. 2.0.0); ist er hoeher als das letzte Tag, wird er direkt verwendet.
+    Central version number for all projects.
+    The release workflow (.github/workflows/release.yml) bumps the version automatically
+    on every push to master and passes it via -p:Version=...
+    Only raise this value to deliberately jump to a new major/minor version
+    (e.g. 2.0.0); if it is higher than the latest tag, it is used as-is.
   -->
   <PropertyGroup>
     <Version>1.1.0</Version>

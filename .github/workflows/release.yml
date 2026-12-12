@@ -1,11 +1,11 @@
 name: Build & Release
 
-# Jeder Push auf master erzeugt automatisch eine neue Version (Tag vX.Y.Z) und ein
-# GitHub-Release mit ZIP-Paket. Pull Requests werden nur gebaut und getestet.
+# Every push to master automatically creates a new version (tag vX.Y.Z) and a
+# GitHub release with a ZIP package. Pull requests are only built and tested.
 #
-# Versionssprung ueber die Commit-Nachricht steuern:
-#   "#major" / "BREAKING CHANGE"  -> Major,  "#minor" / "feat: ..." -> Minor,
-#   sonst Patch.  "[skip release]" -> kein Release, "[skip ci]" -> gar kein Lauf.
+# Control the version bump via the commit message:
+#   "#major" / "BREAKING CHANGE"  -> major,  "#minor" / "feat: ..." -> minor,
+#   otherwise patch.  "[skip release]" -> no release, "[skip ci]" -> no run at all.
 
 on:
   push:
@@ -28,14 +28,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # alle Commits und Tags fuer die Versionsberechnung
+          fetch-depth: 0   # all commits and tags for the version calculation
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 9.0.x
 
-      - name: Version berechnen
+      - name: Compute version
         id: ver
         shell: bash
         run: |
@@ -47,7 +47,7 @@ jobs:
         shell: pwsh
         run: ./build.ps1 -Version '${{ steps.ver.outputs.version }}'
 
-      - name: Paket erstellen
+      - name: Create package
         id: pkg
         shell: pwsh
         run: |
@@ -58,13 +58,13 @@ jobs:
           "$hash  $zip" | Out-File -Encoding ascii "$zip.sha256"
           "zip=$zip" >> $env:GITHUB_OUTPUT
 
-      - name: Artefakt hochladen
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: CompactWSLDisks-${{ steps.ver.outputs.tag }}
           path: dist/
 
-      - name: Release erstellen
+      - name: Create release
         if: >-
           github.event_name != 'pull_request' &&
           github.ref == 'refs/heads/master' &&
@@ -78,19 +78,19 @@ jobs:
           ZIP: ${{ steps.pkg.outputs.zip }}
         run: |
           {
-            echo "## Änderungen"
+            echo "## Changes"
             echo
             if [ -n "$PREVIOUS" ]; then
               git log --no-merges --format='- %s (%h)' "$PREVIOUS..HEAD"
               echo
-              echo "**Vergleich:** https://github.com/${GITHUB_REPOSITORY}/compare/$PREVIOUS...$TAG"
+              echo "**Full diff:** https://github.com/${GITHUB_REPOSITORY}/compare/$PREVIOUS...$TAG"
             else
               git log --no-merges --format='- %s (%h)' HEAD
             fi
             echo
             echo "## Download"
             echo
-            echo "\`$ZIP\` entpacken und \`CompactWSLDisks.UI.exe\` (Oberfläche) oder \`CompactWSLDisks.exe\` (Konsole) starten. Benötigt .NET Framework 4.8 (in Windows 10/11 enthalten)."
+            echo "Unzip \`$ZIP\` and start \`CompactWSLDisks.UI.exe\` (GUI) or \`CompactWSLDisks.exe\` (console). Requires .NET Framework 4.8 (included in Windows 10/11)."
           } > release-notes.md
 
           gh release create "$TAG" "$ZIP" "$ZIP.sha256" \

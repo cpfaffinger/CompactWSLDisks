@@ -7,7 +7,7 @@
     <RootNamespace>CompactWSLDisks</RootNamespace>
     <AssemblyName>CompactWSLDisks.Core</AssemblyName>
     <Product>CompactWSLDisks</Product>
-    <Description>Kernbibliothek: WSL-Erkennung, VHDX-Kompaktierung, Ablaufsteuerung.</Description>
+    <Description>Core library: WSL discovery, VHDX compaction, orchestration.</Description>
     <Copyright>2026</Copyright>
     <Deterministic>true</Deterministic>
     <WarningsAsErrors>nullable</WarningsAsErrors>
