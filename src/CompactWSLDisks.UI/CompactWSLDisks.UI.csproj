@@ -11,9 +11,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
-    <Version>1.1.0</Version>
     <Product>CompactWSLDisks</Product>
-    <Description>Kompaktiert die VHDX-Dateien aller WSL2-Distributionen – grafische Oberfläche.</Description>
+    <Description>Compacts the VHDX files of all WSL2 distributions – graphical user interface.</Description>
     <Copyright>2026</Copyright>
     <Deterministic>true</Deterministic>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>

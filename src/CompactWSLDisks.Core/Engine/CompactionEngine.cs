@@ -124,7 +124,17 @@ internal sealed class CompactionEngine
             return Finish(candidates, ExitCodes.NotElevated);
         }
 
-        // Phase 5: trim
+        // Phase 5: docker cleanup (before fstrim so that the freed blocks are trimmed too)
+        if (_options.DockerPrune)
+        {
+            DockerPruneAll(eligible);
+        }
+        else
+        {
+            _log.Info("Docker-Aufräumen übersprungen (--no-docker-prune).");
+        }
+
+        // Phase 6: trim
         if (_options.Trim)
         {
             TrimAll(eligible);
@@ -140,10 +150,10 @@ internal sealed class CompactionEngine
             return Finish(candidates, ExitCodes.Success);
         }
 
-        // Phase 6: shutdown
+        // Phase 7: shutdown
         bool shutdownOk = ShutdownWsl(eligible);
 
-        // Phase 7: compact
+        // Phase 8: compact
         if (shutdownOk)
         {
             CompactAll(eligible);
@@ -153,10 +163,10 @@ internal sealed class CompactionEngine
             _log.Error("WSL konnte nicht gestoppt werden – Kompaktierung wird übersprungen.");
         }
 
-        // Phase 8: restart
+        // Phase 9: restart
         RestartWsl(candidates);
 
-        // Phase 9: summary
+        // Phase 10: summary
         int exitCode = PrintSummary(eligible, shutdownOk);
         return Finish(candidates, exitCode);
     }
@@ -177,7 +187,8 @@ internal sealed class CompactionEngine
             : "nein (Kompaktierung über erhöhten Helfer per UAC)";
         _log.Raw($"CompactWSLDisks {ToolInfo.Version} – Modus: {mode}");
         _log.Raw($"Benutzer: {Environment.UserDomainName}\\{Environment.UserName}  Rechner: {Environment.MachineName}  Admin: {admin}");
-        _log.Raw($"Methode: {_options.Method}  fstrim: {(_options.Trim ? "ja" : "nein")}  Neustart: {(_options.Restart ? (_options.KeepAlive ? "ja (keep-alive)" : "ja") : "nein")}");
+        string docker = _options.DockerPrune ? (_options.DockerPruneAllImages ? "ja (alle ungenutzten Images)" : "ja") : "nein";
+        _log.Raw($"Methode: {_options.Method}  Docker prune: {docker}  fstrim: {(_options.Trim ? "ja" : "nein")}  Neustart: {(_options.Restart ? (_options.KeepAlive ? "ja (keep-alive)" : "ja") : "nein")}");
         if (_log.LogFilePath != null)
         {
             _log.Raw($"Protokoll: {_log.LogFilePath}");
@@ -444,6 +455,55 @@ internal sealed class CompactionEngine
         }
 
         return true;
+    }
+
+    private void DockerPruneAll(List<DiskCandidate> eligible)
+    {
+        Phase("Docker in den Distributionen aufräumen (image prune, builder prune)");
+        foreach (DiskCandidate c in eligible)
+        {
+            if (IsCancelled)
+            {
+                return;
+            }
+
+            if (DockerPrune.IsDockerDesktopDistro(c.Name))
+            {
+                _log.Debug($"{c.Name}: Docker-Desktop-Distribution – wird über die integrierten Distributionen aufgeräumt.");
+                continue;
+            }
+
+            string cmd = _wsl.CommandLine($"-d {PathUtil.QuoteArgument(c.Name)} -u root -- {DockerPrune.BuildScript(_options.DockerPruneAllImages)}");
+            if (IsDryRun)
+            {
+                _log.DryRun(cmd);
+                continue;
+            }
+
+            c.DockerPruneAttempted = true;
+            ProcessResult r = _wsl.DockerPrune(c.Name, _options.DockerPruneAllImages);
+            if (!r.TimedOut && (r.ExitCode == DockerPrune.ExitNoDocker || r.ExitCode == DockerPrune.ExitNoDaemon))
+            {
+                c.DockerPruneSkipped = true;
+                c.DockerPruneMessage = r.ExitCode == DockerPrune.ExitNoDocker ? "Docker nicht installiert" : "Docker-Daemon nicht erreichbar";
+                _log.Info($"{c.Name}: Docker übersprungen – {c.DockerPruneMessage}.");
+            }
+            else if (r.Success)
+            {
+                c.DockerPruneSucceeded = true;
+                string summary = DockerPrune.Summarize(r.StdOut);
+                c.DockerPruneMessage = summary;
+                _log.Success($"{c.Name}: Docker aufgeräumt{(summary.Length > 0 ? " – " + summary : string.Empty)} ({r.Duration.TotalSeconds:0.0}s)");
+            }
+            else
+            {
+                string message = r.TimedOut ? "Timeout" : FirstLine(r.StdErr) ?? FirstLine(r.AllOutput) ?? $"ExitCode {r.ExitCode}";
+                c.DockerPruneMessage = message;
+                _log.Warn($"{c.Name}: Docker-Aufräumen fehlgeschlagen ({message}). Es geht trotzdem weiter.");
+            }
+
+            CandidateChanged?.Invoke(c);
+        }
     }
 
     private void TrimAll(List<DiskCandidate> eligible)

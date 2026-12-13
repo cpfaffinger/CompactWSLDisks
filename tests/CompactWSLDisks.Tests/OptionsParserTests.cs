@@ -13,6 +13,8 @@ public class OptionsParserTests
         Assert.Equal(RunMode.Compact, o.Mode);
         Assert.Equal(CompactMethod.Api, o.Method);
         Assert.True(o.Trim);
+        Assert.True(o.DockerPrune);
+        Assert.False(o.DockerPruneAllImages);
         Assert.True(o.Restart);
         Assert.True(o.KeepAlive);
         Assert.False(o.AssumeYes);
@@ -79,6 +81,17 @@ public class OptionsParserTests
         Assert.Equal(30, o.LockTimeoutSeconds);
         Assert.Equal("x.log", o.LogFile);
         Assert.False(o.IsHelper);
+    }
+
+    [Fact]
+    public void DockerSwitches_AreApplied()
+    {
+        Options off = OptionsParser.Parse(new[] { "--no-docker-prune" });
+        Assert.False(off.DockerPrune);
+
+        Options all = OptionsParser.Parse(new[] { "--docker-prune-all" });
+        Assert.True(all.DockerPrune);
+        Assert.True(all.DockerPruneAllImages);
     }
 
     [Fact]

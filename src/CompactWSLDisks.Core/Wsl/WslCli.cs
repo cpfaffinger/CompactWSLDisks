@@ -115,6 +115,16 @@ internal sealed class WslCli
         return result;
     }
 
+    /// <summary>Runs docker image/builder prune as root inside the distribution (see <see cref="global::CompactWSLDisks.Wsl.DockerPrune"/>).</summary>
+    public ProcessResult DockerPrune(string distro, bool allImages)
+    {
+        string quoted = PathUtil.QuoteArgument(distro);
+        string script = global::CompactWSLDisks.Wsl.DockerPrune.BuildScript(allImages);
+        ProcessResult result = ProcessRunner.Run(ExecutablePath, $"-d {quoted} -u root -- {script}", LongTimeout, _log);
+        _log.CommandOutput(result.AllOutput);
+        return result;
+    }
+
     /// <summary>Starts a distribution by running a trivial command in it.</summary>
     public ProcessResult Start(string distro)
     {

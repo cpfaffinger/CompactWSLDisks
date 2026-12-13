@@ -6,9 +6,8 @@
     <Nullable>enable</Nullable>
     <RootNamespace>CompactWSLDisks</RootNamespace>
     <AssemblyName>CompactWSLDisks.Core</AssemblyName>
-    <Version>1.1.0</Version>
     <Product>CompactWSLDisks</Product>
-    <Description>Kernbibliothek: WSL-Erkennung, VHDX-Kompaktierung, Ablaufsteuerung.</Description>
+    <Description>Core library: WSL discovery, VHDX compaction, orchestration.</Description>
     <Copyright>2026</Copyright>
     <Deterministic>true</Deterministic>
     <WarningsAsErrors>nullable</WarningsAsErrors>

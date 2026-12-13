@@ -1,0 +1,14 @@
+<Project>
+
+  <!--
+    Central version number for all projects.
+    The release workflow (.github/workflows/release.yml) bumps the version automatically
+    on every push to master and passes it via -p:Version=...
+    Only raise this value to deliberately jump to a new major/minor version
+    (e.g. 2.0.0); if it is higher than the latest tag, it is used as-is.
+  -->
+  <PropertyGroup>
+    <Version>1.2.0</Version>
+  </PropertyGroup>
+
+</Project>

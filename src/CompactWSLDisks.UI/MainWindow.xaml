@@ -44,6 +44,10 @@
         <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,12" IsEnabled="{Binding IsIdle}">
             <StackPanel>
                 <WrapPanel>
+                    <CheckBox Content="Docker aufräumen" IsChecked="{Binding DockerPrune}"
+                              ToolTip="Führt in jeder Distribution mit Docker 'docker image prune' (ungenutzte Images ohne Tag) und 'docker builder prune -a' (Build-Cache) aus."/>
+                    <CheckBox Content="Alle ungenutzten Images" IsChecked="{Binding DockerPruneAll}" IsEnabled="{Binding DockerPrune}"
+                              ToolTip="'docker image prune -a': entfernt alle Images, die von keinem Container verwendet werden – nicht nur die ohne Tag. Sie müssen danach ggf. neu gezogen werden."/>
                     <CheckBox Content="fstrim vor dem Stoppen" IsChecked="{Binding Trim}"
                               ToolTip="Markiert gelöschte Blöcke in jeder Distribution als frei (fstrim -v /). Verbessert das Ergebnis deutlich."/>
                     <CheckBox Content="WSL danach wieder starten" IsChecked="{Binding Restart}"/>

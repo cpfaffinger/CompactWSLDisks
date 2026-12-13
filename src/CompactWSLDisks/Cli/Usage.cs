@@ -14,8 +14,9 @@ VERWENDUNG
   CompactWSLDisks.exe [Modus] [Optionen]
 
 MODI
-  (ohne Angabe)        Echtlauf: fstrim in den Distributionen, WSL stoppen,
-                       alle VHDX-Dateien kompaktieren, WSL wieder starten.
+  (ohne Angabe)        Echtlauf: Docker aufräumen und fstrim in den
+                       Distributionen, WSL stoppen, alle VHDX-Dateien
+                       kompaktieren, WSL wieder starten.
   -s, --simulate       Simulation: Distributionen und VHDX-Dateien ermitteln,
                        Belegung im Gast messen und schätzen, wie viel Platz
                        freigegeben werden kann. Es wird nichts verändert.
@@ -34,6 +35,13 @@ VERHALTEN
                        Kompaktierungsmethode. 'api' nutzt die Windows Virtual
                        Disk API (virtdisk.dll) direkt, 'diskpart' ruft
                        diskpart.exe mit einem Skript auf. Standard: api.
+      --no-docker-prune
+                       Kein 'docker image prune' / 'docker builder prune -a'
+                       in den Distributionen (standardmäßig aktiv, sofern
+                       Docker installiert und der Daemon erreichbar ist).
+      --docker-prune-all
+                       'docker image prune -a': alle ungenutzten Images
+                       entfernen, nicht nur die ohne Tag.
       --no-trim        Vor dem Stoppen kein 'fstrim /' in den Distributionen
                        ausführen (fstrim markiert gelöschte Blöcke als frei und
                        verbessert das Ergebnis deutlich).

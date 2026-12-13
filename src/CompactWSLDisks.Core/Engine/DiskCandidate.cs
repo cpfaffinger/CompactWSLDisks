@@ -41,6 +41,15 @@ internal sealed class DiskCandidate
 
     public long? EstimatedReclaimable { get; set; }
 
+    public bool DockerPruneAttempted { get; set; }
+
+    public bool DockerPruneSucceeded { get; set; }
+
+    /// <summary>No docker CLI or daemon in the distribution – nothing to clean.</summary>
+    public bool DockerPruneSkipped { get; set; }
+
+    public string? DockerPruneMessage { get; set; }
+
     public bool TrimAttempted { get; set; }
 
     public bool TrimSucceeded { get; set; }
